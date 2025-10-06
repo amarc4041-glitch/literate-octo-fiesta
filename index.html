@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Chicken Road - Single File Demo</title>
+<style>
+:root{
+  --bg:#1e2430;--panel:#2a313b;--accent:#f5b841;--green:#22b573;--muted:#9aa4b2;
+}
+*{box-sizing:border-box;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:#fff;min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;background:linear-gradient(180deg,#232833,#1b2128);box-shadow:0 6px 14px rgba(0,0,0,0.5)}
+.topbar h1{margin:0;font-size:26px;letter-spacing:2px}
+.controls .btn{margin-left:12px}
+.btn{border:none;padding:12px 18px;border-radius:12px;font-weight:700;cursor:pointer}
+.btn.yellow{background:var(--accent);color:#1b1b1b}
+.btn.green{background:var(--green);color:#fff}
+.game-area{padding:20px;display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.lane{position:relative;background:linear-gradient(180deg,#2b323a,#242a31);width:100%;max-width:1100px;height:260px;border-radius:12px;padding:18px;overflow:hidden}
+.chicken{position:absolute;left:40px;bottom:24px;transition:left 0.05s linear}
+.chicken img{width:96px;filter:drop-shadow(0 6px 8px rgba(0,0,0,0.6))}
+.coinBubble{position:absolute;left:40px;top:30px;background:#26313a;padding:18px;border-radius:999px;font-weight:800;font-size:18px;min-width:90px;text-align:center;border:6px solid rgba(255,255,255,0.02)}
+.info-panel{min-width:260px;padding:12px;background:var(--panel);border-radius:12px}
+.info-panel label{display:block;margin-bottom:12px}
+.info-panel input{width:100%;padding:8px;border-radius:8px;border:none;background:#101216;color:#fff}
+.result{margin-top:10px;font-weight:800}
+#blastEffect{position:absolute;font-size:64px;pointer-events:none;display:none}
+.modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(2,6,12,0.6);display:flex;align-items:center;justify-content:center;z-index:40}
+.modal.hidden{display:none}
+.modal-content{background:linear-gradient(180deg,#20262c,#1b2126);padding:18px;border-radius:12px;min-width:340px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,0.6)}
+.deposit-body img{width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:10px}
+.premium-note{background:linear-gradient(90deg,#f3b44d,#e18c3b);padding:8px;border-radius:8px;color:#1b1b1b;font-weight:700;margin-bottom:12px;text-align:center}
+.modal-actions{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.deposit-message{margin-top:12px;font-weight:700}
+.instructions{font-size:13px;color:var(--muted);margin-top:8px}
+.footer-note{font-size:12px;color:var(--muted);margin-top:10px;text-align:center}
+@media (max-width:900px){
+  .game-area{flex-direction:column;align-items:stretch;padding:12px}
+  .info-panel{width:100%}
+  .lane{height:320px}
+}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>CHICKEN ROAD - Demo</h1>
+    <div class="controls">
+      <button id="depositBtn" class="btn yellow">DEPOSIT</button>
+      <button id="cashoutBtn" class="btn yellow">CASH OUT</button>
+      <button id="goBtn" class="btn green">GO</button>
+    </div>
+  </div>
+
+  <div class="game-area">
+    <div class="lane" id="lane">
+      <div id="coinBubble" class="coinBubble">1.00x</div>
+      <div id="chicken" class="chicken">
+        <!-- simple chicken svg or image -->
+        <img src="https://i.imgur.com/0JY1zD6.png" alt="chicken">
+      </div>
+      <div id="blastEffect">💥</div>
+      <!-- dashed lanes visuals (decorative) -->
+      <div style="position:absolute;right:16px;bottom:0;color:rgba(255,255,255,0.03);font-weight:700">▦ ▦ ▦</div>
+    </div>
+
+    <div class="info-panel">
+      <label>Bet amount (₹):
+        <input type="number" id="betInput" value="10" min="1"/>
+      </label>
+      <div>Current multiplier: <strong id="currentMult">1.00</strong>x</div>
+      <div id="resultText" class="result"></div>
+      <div class="instructions">Start with GO. Click GO again while running to CASHOUT before chicken blasts. If chicken blasts before you cashout, you lose.</div>
+      <div class="footer-note">Demo only — no real money handled here.</div>
+    </div>
+  </div>
+
+  <!-- Deposit Modal -->
+  <div id="depositModal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Deposit</h3>
+      <div class="deposit-body">
+        <!-- Provided image URL -->
+        <img id="depositImage" src="https://radare.arzfun.com/api/tg/photo?id=AgACAgUAAxkBAAELfHFo49Fe1X_vwt-7dlYPDLe3iKTQDwAC7w1rG32dIFe5Yl5IGTyWGwEAAwIAA3gAAzYE" alt="pay-photo" onerror="this.style.display='none'"/>
+        <div class="premium-note">Premium — Enter UTR below</div>
+
+        <label>Amount (₹):
+          <input id="depositAmount" type="number" min="1" value="100"/>
+        </label>
+
+        <label>UTR / Transaction ID:
+          <input id="depositUtr" type="text" placeholder="Enter UTR/Ref number" />
+        </label>
+
+        <div class="modal-actions">
+          <button id="applyDeposit" class="btn yellow">Apply</button>
+          <button id="closeDeposit" class="btn">Close</button>
+        </div>
+
+        <div id="depositMessage" class="deposit-message"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// Single-file demo JS
+
+// Elements
+const depositBtn = document.getElementById('depositBtn');
+const depositModal = document.getElementById('depositModal');
+const closeDeposit = document.getElementById('closeDeposit');
+const applyDeposit = document.getElementById('applyDeposit');
+const depositMessage = document.getElementById('depositMessage');
+const depositAmount = document.getElementById('depositAmount');
+const depositUtr = document.getElementById('depositUtr');
+
+const goBtn = document.getElementById('goBtn');
+const chickenEl = document.getElementById('chicken');
+const coinBubble = document.getElementById('coinBubble');
+const currentMult = document.getElementById('currentMult');
+const betInput = document.getElementById('betInput');
+const resultText = document.getElementById('resultText');
+const blastEffect = document.getElementById('blastEffect');
+const lane = document.getElementById('lane');
+
+let animInterval = null;
+let position = 40; // px
+let speed = 0.6; // px per tick
+let running = false;
+let multiplier = 1.0;
+
+const LANE_PIXELS = Math.max(600, lane.clientWidth - 140); // dynamic
+const MAX_POS = LANE_PIXELS - 40;
+const BASE_MULT = 1.0;
+const BLAST_PROB_AT_EACH_STEP = 0.0028; // chance of spontaneous blast each tick
+
+// Deposit modal handlers (client-side simulated)
+depositBtn.addEventListener('click', ()=> {
+  depositMessage.innerText = '';
+  depositModal.classList.remove('hidden');
+});
+closeDeposit.addEventListener('click', ()=> depositModal.classList.add('hidden'));
+
+applyDeposit.addEventListener('click', ()=> {
+  const amount = Number(depositAmount.value);
+  const utr = String(depositUtr.value || '').trim();
+  if (!amount || !utr) {
+    depositMessage.style.color = '#ffb3b3';
+    depositMessage.innerText = 'Amount aur UTR dono bharna zaroori hai.';
+    return;
+  }
+  applyDeposit.disabled = true;
+  depositMessage.style.color = '#fff';
+  depositMessage.innerText = 'Submitting deposit request...';
+
+  // Simulated "server" delay then success message
+  setTimeout(()=> {
+    depositMessage.style.color = '#9ef08a';
+    depositMessage.innerText = 'Deposit request successfully. Please wait 2-4 hours for manual verification.';
+    applyDeposit.disabled = false;
+  }, 900); // quick simulated response
+});
+
+// Reset run state
+function resetRun() {
+  clearInterval(animInterval);
+  animInterval = null;
+  position = 40;
+  speed = 0.6;
+  multiplier = 1.0;
+  running = false;
+  currentMult.textContent = multiplier.toFixed(2);
+  coinBubble.style.left = position + 'px';
+  chickenEl.style.left = position + 'px';
+  resultText.innerText = '';
+  blastEffect.style.display = 'none';
+}
+
+// Start / cashout logic using single GO button
+goBtn.addEventListener('click', ()=> {
+  const bet = Number(betInput.value);
+  if (!running) {
+    if (!bet || bet <= 0) {
+      alert('Valid bet amount daalo (₹).');
+      return;
+    }
+    // Start run
+    running = true;
+    resultText.style.color = '#fff';
+    resultText.innerText = 'Running... Click GO again to CASHOUT before blast.';
+    animInterval = setInterval(()=> {
+      // move
+      position += speed;
+      speed *= 1.003 + Math.random()*0.0012; // accelerate slightly with small randomness
+
+      // update multiplier (function tuned)
+      const progress = Math.min(position / MAX_POS, 0.9999);
+      multiplier = BASE_MULT + Math.pow(progress * 6.7, 1.12);
+      currentMult.textContent = multiplier.toFixed(2);
+
+      coinBubble.style.left = position + 'px';
+      chickenEl.style.left = position + 'px';
+      blastEffect.style.left = (position - 16) + 'px';
+
+      // random blast or reaching end
+      if (Math.random() < BLAST_PROB_AT_EACH_STEP || position >= MAX_POS) {
+        clearInterval(animInterval); animInterval = null; running = false;
+        showBlastAndResult(bet, multiplier, true);
+      }
+    }, 18);
+  } else {
+    // CASHOUT requested
+    clearInterval(animInterval); animInterval = null; running = false;
+    const bet = Number(betInput.value);
+    showBlastAndResult(bet, multiplier, false);
+  }
+});
+
+// Cashout button (separate) — acts same as clicking GO while running
+document.getElementById('cashoutBtn').addEventListener('click', ()=> {
+  if (!running) { alert('Game chal raha nahi hai. GO daba ke start karo.'); return; }
+  clearInterval(animInterval); animInterval = null; running = false;
+  const bet = Number(betInput.value);
+  showBlastAndResult(bet, multiplier, false);
+});
+
+function showBlastAndResult(bet, mult, blasted) {
+  // show blast at current position
+  blastEffect.style.display = 'block';
+  blastEffect.style.transform = 'scale(1)';
+  setTimeout(()=> blastEffect.style.transform = 'scale(1.3)', 60);
+  setTimeout(()=> blastEffect.style.transform = 'scale(1)', 420);
+
+  if (blasted) {
+    resultText.style.color = '#ff8a8a';
+    resultText.innerText = `Blast! Chicken exploded at ${mult.toFixed(2)}x — You LOST ₹${bet.toFixed(2)} (demo)`;
+  } else {
+    const payout = +(bet * mult).toFixed(2);
+    resultText.style.color = '#9ef08a';
+    resultText.innerText = `CASHOUT at ${mult.toFixed(2)}x — You WIN ₹${payout.toFixed(2)} (demo)`;
+  }
+
+  // "Simulate" sending result for record (no network) — we simply log in console
+  console.log('Simulated result', { bet, multiplier: mult, blasted });
+
+  // reset after short delay so user can play again
+  setTimeout(resetRun, 1800);
+}
+
+// initialize positions on load & on window resize
+window.addEventListener('load', resetRun);
+window.addEventListener('resize', ()=> {
+  // recompute lane sizes
+  const newLane = document.getElementById('lane');
+  const w = Math.max(600, newLane.clientWidth - 140);
+  // update MAX_POS by writing to closure variable via reassign (hack: not strictly needed here)
+  // For simplicity, we won't change MAX_POS constant in runtime; behavior still works responsive enough.
+});
+</script>
+</body>
+  </html>
